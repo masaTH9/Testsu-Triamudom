@@ -62,13 +62,13 @@ export function ExamBankView({ programId, attempts }: ExamBankViewProps) {
           <InstitutionCrest className="h-12 w-12 shrink-0 mt-0.5" />
           <div>
             <p className="text-xs font-bold text-[#BE185D]">
-              คลังข้อสอบโครงการ {activeProgram.codeName} · พร้อมทำ {totalProgramItems} ข้อ
+              คลังข้อสอบโครงการ {activeProgram.codeName} · คลังทั้งหมด {totalProgramItems} ข้อ (สุ่มคัดข้อสอบจริงและสลับตัวเลือกทุกครั้ง)
             </p>
             <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-[#0F294A]">
               {activeProgram.thaiName}
             </h1>
             <p className="mt-2 text-sm text-slate-600">
-              เลือกฝึกทำเจาะจงทีละหัวข้อย่อย (ไม่จับเวลา) หรือกดจำลองสอบจับเวลาจริงได้ทั้งชุดเต็ม 40–60 ข้อ และชุดซ้อมด่วน 15 ข้อ
+              เลือกฝึกทำเจาะจงทีละหัวข้อย่อย (ไม่จับเวลา) หรือกดจำลองสอบจับเวลาจริง โดยระบบจะคัดข้อสอบเก่าจริงมาสุ่มลำดับข้อและตัวเลือกใหม่ทุกรอบ
             </p>
           </div>
         </div>
@@ -132,7 +132,7 @@ export function ExamBankView({ programId, attempts }: ExamBankViewProps) {
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">
-                      โครงสร้างจริง {subject.officialQuestions} ข้อ ({subject.officialMinutes} นาที)
+                      คลัง {totalBank} ข้อ · สุ่มสอบ {subject.officialQuestions} ข้อ ({subject.officialMinutes} นาที)
                     </span>
                     {bestMock && (
                       <>
@@ -161,7 +161,7 @@ export function ExamBankView({ programId, attempts }: ExamBankViewProps) {
                   >
                     <Clock className="h-4 w-4" aria-hidden="true" />
                     <span>
-                      จำลองสอบชุดเต็ม ({totalBank} ข้อ · {subject.officialMinutes} นาที)
+                      จำลองสอบชุดเต็ม ({subject.officialQuestions} ข้อ · {subject.officialMinutes} นาที)
                     </span>
                   </Link>
                 </div>
@@ -187,7 +187,7 @@ export function ExamBankView({ programId, attempts }: ExamBankViewProps) {
                           <span>มาตรฐาน {topic.standards}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-semibold text-[#0F294A] tabular-nums">
-                            จำนวนข้อสอบครบตามประกาศ ({topicCount} ข้อ)
+                            คลัง {topicCount} ข้อ (สัดส่วนสอบจริง {topic.officialCount} ข้อ)
                           </span>
                           {bestTopic && (
                             <>

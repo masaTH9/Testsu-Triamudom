@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, XCircle, MinusCircle, RotateCcw, ArrowLeft, Flag } from 'lucide-react';
-import { ExamAttempt } from '../types/exam';
+import { ExamAttempt, Question } from '../types/exam';
 import { getQuestionsByIds, getSubjectById } from '../data/examBank';
 import { formatDuration, formatThaiDate, getAttemptById } from '../utils/storage';
 import { InstitutionCrest } from './InstitutionCrest';
@@ -53,13 +53,18 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
   const percentage = attempt.total > 0 ? Math.round((attempt.score / attempt.total) * 100) : 0;
   const passedBenchmark = percentage >= 60;
 
-  const wrongCount = questions.filter((q) => attempt.answers[q.id] !== q.correctIndex).length;
+  const getCorrectDisplayIndex = (q: Question) => {
+    const order = attempt.choiceOrders?.[q.id] ?? [0, 1, 2, 3];
+    return order.indexOf(q.correctIndex);
+  };
+
+  const wrongCount = questions.filter((q) => attempt.answers[q.id] !== getCorrectDisplayIndex(q)).length;
   const correctCount = attempt.score;
   const flaggedCount = questions.filter((q) => attempt.flaggedIds.includes(q.id)).length;
 
   const filteredQuestions = questions.filter((q) => {
     const userAns = attempt.answers[q.id];
-    const isCorrect = userAns === q.correctIndex;
+    const isCorrect = userAns === getCorrectDisplayIndex(q);
     if (filter === 'wrong') return !isCorrect;
     if (filter === 'correct') return isCorrect;
     if (filter === 'flagged') return attempt.flaggedIds.includes(q.id);
@@ -70,7 +75,7 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
     .map((topic) => {
       const topicQs = questions.filter((q) => q.topicId === topic.id);
       if (topicQs.length === 0) return null;
-      const right = topicQs.filter((q) => attempt.answers[q.id] === q.correctIndex).length;
+      const right = topicQs.filter((q) => attempt.answers[q.id] === getCorrectDisplayIndex(q)).length;
       const pct = Math.round((right / topicQs.length) * 100);
       return {
         topicId: topic.id,
@@ -306,9 +311,11 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
           <div className="space-y-6">
             {filteredQuestions.map((q) => {
               const originalIndex = questions.findIndex((item) => item.id === q.id);
+              const order = attempt.choiceOrders?.[q.id] ?? [0, 1, 2, 3];
+              const correctDisplayIdx = order.indexOf(q.correctIndex);
               const userChoice = attempt.answers[q.id];
               const isUnanswered = userChoice === undefined;
-              const isCorrect = userChoice === q.correctIndex;
+              const isCorrect = userChoice === correctDisplayIdx;
               const isFlagged = attempt.flaggedIds.includes(q.id);
               const topicTitle =
                 subject?.topics.find((t) => t.id === q.topicId)?.title ?? '';
@@ -393,9 +400,10 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
                   </h3>
 
                   <div className="mt-4 space-y-2">
-                    {q.choices.map((choiceText, idx) => {
-                      const isRightChoice = idx === q.correctIndex;
-                      const isUserSelected = idx === userChoice;
+                    {order.map((origIdx, displayIdx) => {
+                      const choiceText = q.choices[origIdx];
+                      const isRightChoice = displayIdx === correctDisplayIdx;
+                      const isUserSelected = displayIdx === userChoice;
 
                       let containerStyle = 'border-slate-200 bg-white text-slate-700';
                       if (isRightChoice) {
@@ -406,11 +414,11 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
 
                       return (
                         <div
-                          key={idx}
+                          key={`${q.id}-${displayIdx}`}
                           className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${containerStyle}`}
                         >
                           <div className="flex items-start gap-3">
-                            <span className="font-bold tabular-nums">{choiceLabels[idx]}.</span>
+                            <span className="font-bold tabular-nums">{choiceLabels[displayIdx]}.</span>
                             <span className="leading-[1.8]">
                               <MathText text={choiceText} />
                             </span>

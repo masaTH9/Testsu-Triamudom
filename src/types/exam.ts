@@ -68,6 +68,7 @@ export interface ExamAttempt {
   topicId?: string;
   topicTitle?: string;
   questionIds: string[];
+  choiceOrders?: Record<string, [number, number, number, number]>;
   answers: Record<string, number>;
   flaggedIds: string[];
   score: number;

@@ -63,6 +63,36 @@ export function getSubjectQuestionCount(subjectId: string): number {
   return ALL_QUESTIONS.filter((q) => q.subjectId === subjectId).length;
 }
 
+export function isVerifiedPastExam(q: Question): boolean {
+  return Boolean(q.sourceTag && !q.sourceTag.includes('Test Blueprint 2569'));
+}
+
+export function shuffleArray<T>(items: readonly T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+export function buildShuffledChoiceOrders(
+  questions: readonly Question[]
+): Record<string, [number, number, number, number]> {
+  const orders: Record<string, [number, number, number, number]> = {};
+  for (const q of questions) {
+    const shuffled = shuffleArray([0, 1, 2, 3]);
+    orders[q.id] = [shuffled[0], shuffled[1], shuffled[2], shuffled[3]];
+  }
+  return orders;
+}
+
+function prioritizeRealPastExams(questions: readonly Question[]): Question[] {
+  const verified = shuffleArray(questions.filter(isVerifiedPastExam));
+  const supplemental = shuffleArray(questions.filter((q) => !isVerifiedPastExam(q)));
+  return [...verified, ...supplemental];
+}
+
 export function selectQuestionsForSession(
   subjectId: string,
   mode: ExamMode,
@@ -70,37 +100,69 @@ export function selectQuestionsForSession(
   countOption: 'full' | '15' = 'full'
 ): Question[] {
   if (mode === 'drill' && topicId) {
-    return getQuestionsByTopic(subjectId, topicId);
+    return shuffleArray(getQuestionsByTopic(subjectId, topicId));
   }
 
   const allSubjectQuestions = getQuestionsBySubject(subjectId);
-  if (countOption === 'full' || allSubjectQuestions.length <= 15) {
-    return allSubjectQuestions;
-  }
-
-  // Round-robin balanced sampling across blueprint topics for 15-item quick mock
   const subject = getSubjectById(subjectId);
+  const targetCount =
+    countOption === '15'
+      ? Math.min(15, allSubjectQuestions.length)
+      : Math.min(subject?.officialQuestions ?? allSubjectQuestions.length, allSubjectQuestions.length);
+
   if (!subject || subject.topics.length === 0) {
-    return allSubjectQuestions.slice(0, 15);
+    return shuffleArray(prioritizeRealPastExams(allSubjectQuestions).slice(0, targetCount));
   }
 
-  const buckets = subject.topics.map((t) =>
-    allSubjectQuestions.filter((q) => q.topicId === t.id)
-  );
   const selected: Question[] = [];
-  let cursor = 0;
+  const usedIds = new Set<string>();
+  const topicBuckets = subject.topics.map((t) => ({
+    topic: t,
+    pool: prioritizeRealPastExams(allSubjectQuestions.filter((q) => q.topicId === t.id)),
+  }));
 
-  while (selected.length < 15) {
-    let addedInRound = false;
-    for (const bucket of buckets) {
-      if (cursor < bucket.length && selected.length < 15) {
-        selected.push(bucket[cursor]);
-        addedInRound = true;
+  if (countOption === '15') {
+    let cursor = 0;
+    while (selected.length < targetCount) {
+      let addedInRound = false;
+      for (const bucket of topicBuckets) {
+        if (cursor < bucket.pool.length && selected.length < targetCount) {
+          const candidate = bucket.pool[cursor];
+          if (!usedIds.has(candidate.id)) {
+            selected.push(candidate);
+            usedIds.add(candidate.id);
+            addedInRound = true;
+          }
+        }
+      }
+      if (!addedInRound) break;
+      cursor += 1;
+    }
+  } else {
+    for (const bucket of topicBuckets) {
+      const quota = bucket.topic.officialCount;
+      let picked = 0;
+      for (const candidate of bucket.pool) {
+        if (picked >= quota || selected.length >= targetCount) break;
+        if (!usedIds.has(candidate.id)) {
+          selected.push(candidate);
+          usedIds.add(candidate.id);
+          picked += 1;
+        }
       }
     }
-    if (!addedInRound) break;
-    cursor += 1;
+
+    if (selected.length < targetCount) {
+      const remainingPool = prioritizeRealPastExams(
+        allSubjectQuestions.filter((q) => !usedIds.has(q.id))
+      );
+      for (const candidate of remainingPool) {
+        if (selected.length >= targetCount) break;
+        selected.push(candidate);
+        usedIds.add(candidate.id);
+      }
+    }
   }
 
-  return selected;
+  return shuffleArray(selected);
 }

@@ -18,6 +18,7 @@ interface CompactAttempt {
   ti?: string;
   tt?: string;
   q: string[];
+  co?: Record<string, string>;
   a: Record<string, number>;
   f: string[];
   r: number;
@@ -25,7 +26,42 @@ interface CompactAttempt {
   d: number;
 }
 
+function encodeChoiceOrders(
+  orders?: Record<string, [number, number, number, number]>
+): Record<string, string> | undefined {
+  if (!orders) return undefined;
+  const result: Record<string, string> = {};
+  let count = 0;
+  for (const [qid, tuple] of Object.entries(orders)) {
+    if (Array.isArray(tuple) && tuple.length === 4) {
+      result[qid] = tuple.join('');
+      count += 1;
+    }
+  }
+  return count > 0 ? result : undefined;
+}
+
+function decodeChoiceOrders(
+  raw?: Record<string, string>
+): Record<string, [number, number, number, number]> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const result: Record<string, [number, number, number, number]> = {};
+  let count = 0;
+  for (const [qid, str] of Object.entries(raw)) {
+    if (typeof str === 'string' && str.length === 4) {
+      const nums = str.split('').map(Number);
+      const sorted = [...nums].sort().join('');
+      if (sorted === '0123') {
+        result[qid] = [nums[0], nums[1], nums[2], nums[3]];
+        count += 1;
+      }
+    }
+  }
+  return count > 0 ? result : undefined;
+}
+
 function toCompact(attempt: ExamAttempt): CompactAttempt {
+  const co = encodeChoiceOrders(attempt.choiceOrders);
   return {
     i: attempt.id,
     ts: attempt.timestamp,
@@ -37,6 +73,7 @@ function toCompact(attempt: ExamAttempt): CompactAttempt {
     ...(attempt.topicId ? { ti: attempt.topicId } : {}),
     ...(attempt.topicTitle ? { tt: attempt.topicTitle } : {}),
     q: attempt.questionIds,
+    ...(co ? { co } : {}),
     a: attempt.answers,
     f: attempt.flaggedIds,
     r: attempt.score,
@@ -46,6 +83,7 @@ function toCompact(attempt: ExamAttempt): CompactAttempt {
 }
 
 function fromCompact(c: CompactAttempt): ExamAttempt {
+  const choiceOrders = decodeChoiceOrders(c.co);
   return {
     id: c.i,
     timestamp: c.ts,
@@ -57,6 +95,7 @@ function fromCompact(c: CompactAttempt): ExamAttempt {
     ...(c.ti ? { topicId: c.ti } : {}),
     ...(c.tt ? { topicTitle: c.tt } : {}),
     questionIds: Array.isArray(c.q) ? c.q : [],
+    ...(choiceOrders ? { choiceOrders } : {}),
     answers: c.a && typeof c.a === 'object' ? c.a : {},
     flaggedIds: Array.isArray(c.f) ? c.f : [],
     score: Number(c.r) || 0,

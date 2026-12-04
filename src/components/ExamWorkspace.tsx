@@ -8,8 +8,13 @@ import {
   CheckCircle2,
   AlertCircle,
   Grid,
+  Shuffle,
 } from 'lucide-react';
-import { getSubjectById, selectQuestionsForSession } from '../data/examBank';
+import {
+  buildShuffledChoiceOrders,
+  getSubjectById,
+  selectQuestionsForSession,
+} from '../data/examBank';
 import { ExamAttempt, ExamMode } from '../types/exam';
 import { formatDuration } from '../utils/storage';
 import { InstitutionCrest } from './InstitutionCrest';
@@ -32,12 +37,19 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
   const subject = getSubjectById(subjectId);
   const topic = subject?.topics.find((t) => t.id === topicId);
 
-  const questions = useMemo(
-    () => (subject ? selectQuestionsForSession(subject.id, mode, topicId, countOption) : []),
-    [subject, mode, topicId, countOption]
+  const [sessionNonce, setSessionNonce] = useState(0);
+
+  const questions = useMemo(() => {
+    if (!subject || sessionNonce < 0) return [];
+    return selectQuestionsForSession(subject.id, mode, topicId, countOption);
+  }, [subject, mode, topicId, countOption, sessionNonce]);
+
+  const choiceOrders = useMemo(
+    () => buildShuffledChoiceOrders(questions),
+    [questions]
   );
 
-  const sessionKey = `${subjectId}-${mode}-${topicId ?? 'all'}-${countOption}`;
+  const sessionKey = `${subjectId}-${mode}-${topicId ?? 'all'}-${countOption}-${sessionNonce}`;
 
   const totalSecondsLimit = useMemo(() => {
     if (!subject) return 60 * 60;
@@ -51,6 +63,7 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [showReshuffleConfirm, setShowReshuffleConfirm] = useState(false);
   const [showMobileNav, setShowMobileNav] = useState(false);
 
   const hasSubmittedRef = useRef(false);
@@ -64,6 +77,7 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
     setElapsedSeconds(0);
     setShowSubmitConfirm(false);
     setShowExitConfirm(false);
+    setShowReshuffleConfirm(false);
     setShowMobileNav(false);
     hasSubmittedRef.current = false;
   }, [sessionKey]);
@@ -85,7 +99,9 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
     hasSubmittedRef.current = true;
 
     const score = questions.reduce((acc, q) => {
-      return acc + (finalAnswers[q.id] === q.correctIndex ? 1 : 0);
+      const order = choiceOrders[q.id] ?? [0, 1, 2, 3];
+      const correctDisplayIdx = order.indexOf(q.correctIndex);
+      return acc + (finalAnswers[q.id] === correctDisplayIdx ? 1 : 0);
     }, 0);
 
     const attempt: ExamAttempt = {
@@ -99,6 +115,7 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
       topicId: topic?.id,
       topicTitle: topic?.title,
       questionIds: questions.map((q) => q.id),
+      choiceOrders,
       answers: finalAnswers,
       flaggedIds: finalFlagged,
       score,
@@ -183,7 +200,16 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
 
   const isCurrentFlagged = flaggedIds.includes(currentQuestion.id);
   const selectedChoice = answers[currentQuestion.id];
+  const currentChoiceOrder = choiceOrders[currentQuestion.id] ?? [0, 1, 2, 3];
   const backProgramRoute = `/${subject.programId.toLowerCase()}`;
+
+  const handleRequestReshuffle = () => {
+    if (answeredCount > 0 || flaggedIds.length > 0) {
+      setShowReshuffleConfirm(true);
+    } else {
+      setSessionNonce((n) => n + 1);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#FAFAFA]">
@@ -223,6 +249,15 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
               <span className="tabular-nums">
                 ข้อ {currentIndex + 1}/{questions.length}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRequestReshuffle}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-pink-300/40 bg-[#BE185D]/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#BE185D] transition-colors cursor-pointer"
+            >
+              <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>สุ่มลำดับข้อใหม่</span>
             </button>
 
             <button
@@ -344,15 +379,16 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
               role="radiogroup"
               aria-label={`ตัวเลือกข้อที่ ${currentIndex + 1}`}
             >
-              {currentQuestion.choices.map((choiceText, idx) => {
-                const isSelected = selectedChoice === idx;
+              {currentChoiceOrder.map((origIdx, displayIdx) => {
+                const choiceText = currentQuestion.choices[origIdx];
+                const isSelected = selectedChoice === displayIdx;
                 return (
                   <button
-                    key={idx}
+                    key={`${currentQuestion.id}-${displayIdx}`}
                     type="button"
                     role="radio"
                     aria-checked={isSelected}
-                    onClick={() => selectChoice(idx)}
+                    onClick={() => selectChoice(displayIdx)}
                     className={`flex w-full items-start gap-3.5 rounded-lg border p-4 text-left transition-colors cursor-pointer ${
                       isSelected
                         ? 'border-[#BE185D] bg-pink-50/70 text-[#0F294A]'
@@ -366,7 +402,7 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
                           : 'border-slate-300 bg-slate-50 text-slate-700'
                       }`}
                     >
-                      {choiceLabels[idx]}
+                      {choiceLabels[displayIdx]}
                     </span>
                     <span className="pt-0.5 text-sm sm:text-base leading-[1.8]">
                       <MathText text={choiceText} />
@@ -583,6 +619,44 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 cursor-pointer"
               >
                 ออกจากห้องสอบ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Inline Reshuffle Confirmation Modal */}
+      {showReshuffleConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reshuffle-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+            <h2 id="reshuffle-dialog-title" className="text-lg font-bold text-[#0F294A]">
+              สุ่มชุดข้อสอบและลำดับข้อใหม่?
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+              ระบบจะสุ่มคัดเลือกข้อสอบชุดใหม่ สลับลำดับข้อและตัวเลือกทั้งหมด พร้อมเริ่มจับเวลาใหม่ (คำตอบที่เลือกไว้ในรอบนี้จะถูกรีเซ็ต)
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowReshuffleConfirm(false)}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowReshuffleConfirm(false);
+                  setSessionNonce((n) => n + 1);
+                }}
+                className="rounded-lg bg-[#BE185D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#9D174D] cursor-pointer"
+              >
+                ยืนยันสุ่มข้อใหม่
               </button>
             </div>
           </div>
