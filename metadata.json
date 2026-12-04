@@ -1,0 +1,6 @@
+{
+  "name": "เตรียมน้อมฯ โคราช Mock Exam — คลังแนวข้อสอบเข้า ม.4 (Unofficial)",
+  "description": "เว็บไซต์จำลองการสอบและคลังแนวข้อสอบคัดเลือกเข้าศึกษาต่อชั้น ม.4 โรงเรียนเตรียมอุดมศึกษาน้อมเกล้า นครราชสีมา ครบทั้งโครงการ ISMT, ILEC และ IDGT พร้อมระบบตรวจคะแนนและเฉลยละเอียดทันที",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

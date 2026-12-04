@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>เตรียมน้อมฯ โคราช Mock Exam — คลังแนวข้อสอบเข้า ม.4 (Unofficial)</title>
+    <meta
+      name="description"
+      content="เว็บไซต์จำลองการสอบและคลังแนวข้อสอบคัดเลือกเข้าศึกษาต่อชั้น ม.4 โรงเรียนเตรียมอุดมศึกษาน้อมเกล้า นครราชสีมา (Unofficial Website) ครบทั้งโครงการ ISMT, ILEC และ IDGT พร้อมระบบตรวจคะแนนและเฉลยละเอียดทันที"
+    />
+    <meta property="og:title" content="เตรียมน้อมฯ โคราช Mock Exam — คลังแนวข้อสอบเข้า ม.4 (Unofficial)" />
+    <meta
+      property="og:description"
+      content="ฝึกทำแนวข้อสอบรายหัวข้อและจำลองสอบจับเวลาเข้า ม.4 โรงเรียนเตรียมอุดมศึกษาน้อมเกล้า นครราชสีมา ครบทั้ง ISMT, ILEC และ IDGT"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#F8FAFC] text-[#0F172A] antialiased selection:bg-[#0284C7]/15 selection:text-[#0369A1]">
+    <div id="root"></div>
+    <script>
+      (function (l) {
+        if (l.search[1] === '/') {
+          var decoded = l.search
+            .slice(1)
+            .split('&')
+            .map(function (s) {
+              return s.replace(/~and~/g, '&');
+            })
+            .join('?');
+          window.history.replaceState(
+            null,
+            null,
+            l.pathname.slice(0, -1) + decoded + l.hash
+          );
+        }
+      })(window.location);
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
