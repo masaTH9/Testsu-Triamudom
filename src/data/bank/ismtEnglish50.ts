@@ -374,7 +374,7 @@ export const ISMT_ENGLISH_50: Question[] = [
       'the cube of the length',
     ],
     correctIndex: 1,
-    explanation: 'เมื่อความยาวเพิ่ม 4 เท่า (0.5 -> 2.0) คาบเพิ่มเป็น 2 เท่า (1.42 -> 2.84) ซึ่ง √4 = 2 สอดคล้องกับสูตร T = 2π√(L/g)',
+    explanation: 'เมื่อความยาวเพิ่ม 4 เท่า ($0.5 \\rightarrow 2.0$) คาบเพิ่มเป็น 2 เท่า ($1.42 \\rightarrow 2.84$) ซึ่ง $\\sqrt{4} = 2$ สอดคล้องกับสูตร $T = 2\\pi\\sqrt{\\frac{L}{g}}$',
     difficulty: 'ประยุกต์',
   },
   {

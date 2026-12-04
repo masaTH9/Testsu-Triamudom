@@ -5,6 +5,7 @@ import { ExamAttempt } from '../types/exam';
 import { getQuestionsByIds, getSubjectById } from '../data/examBank';
 import { formatDuration, formatThaiDate, getAttemptById } from '../utils/storage';
 import { InstitutionCrest } from './InstitutionCrest';
+import { MathText } from './MathText';
 
 interface ResultReviewViewProps {
   attempts: ExamAttempt[];
@@ -378,7 +379,7 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
                       {q.passageTitle && (
                         <p className="mb-1.5 font-bold text-[#0F294A]">{q.passageTitle}</p>
                       )}
-                      {q.passage}
+                      <MathText text={q.passage} />
                     </div>
                   )}
                   {q.codeSnippet && (
@@ -387,8 +388,8 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
                     </pre>
                   )}
 
-                  <h3 className="mt-4 whitespace-pre-line text-base font-semibold text-[#0F294A] leading-relaxed">
-                    {q.prompt}
+                  <h3 className="mt-4 whitespace-pre-line text-base font-semibold text-[#0F294A] leading-[1.85]">
+                    <MathText text={q.prompt} />
                   </h3>
 
                   <div className="mt-4 space-y-2">
@@ -410,7 +411,9 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
                         >
                           <div className="flex items-start gap-3">
                             <span className="font-bold tabular-nums">{choiceLabels[idx]}.</span>
-                            <span>{choiceText}</span>
+                            <span className="leading-[1.8]">
+                              <MathText text={choiceText} />
+                            </span>
                           </div>
                           <div className="shrink-0 text-xs font-semibold">
                             {isRightChoice && (
@@ -430,8 +433,8 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
 
                   <div className="mt-4 rounded-lg border border-pink-200/80 bg-pink-50/40 p-4">
                     <p className="text-xs font-bold text-[#BE185D]">คำอธิบายและเฉลยละเอียด</p>
-                    <p className="mt-1 whitespace-pre-line text-sm text-slate-800 leading-relaxed">
-                      {q.explanation}
+                    <p className="mt-1 whitespace-pre-line text-sm text-slate-800 leading-[1.9]">
+                      <MathText text={q.explanation} />
                     </p>
                   </div>
                 </article>

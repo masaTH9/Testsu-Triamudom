@@ -13,6 +13,7 @@ import { getSubjectById, selectQuestionsForSession } from '../data/examBank';
 import { ExamAttempt, ExamMode } from '../types/exam';
 import { formatDuration } from '../utils/storage';
 import { InstitutionCrest } from './InstitutionCrest';
+import { MathText } from './MathText';
 
 interface ExamWorkspaceProps {
   onRecordAttempt: (attempt: ExamAttempt) => void;
@@ -323,7 +324,7 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
                   </p>
                 )}
                 <p className="whitespace-pre-line text-sm text-slate-800 leading-relaxed max-w-[70ch]">
-                  {currentQuestion.passage}
+                  <MathText text={currentQuestion.passage} />
                 </p>
               </div>
             )}
@@ -334,8 +335,8 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
               </pre>
             )}
 
-            <h2 className="mt-5 whitespace-pre-line text-base sm:text-lg font-semibold text-[#0F294A] leading-relaxed">
-              {currentQuestion.prompt}
+            <h2 className="mt-5 whitespace-pre-line text-base sm:text-lg font-semibold text-[#0F294A] leading-[1.85]">
+              <MathText text={currentQuestion.prompt} />
             </h2>
 
             <div
@@ -367,8 +368,8 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
                     >
                       {choiceLabels[idx]}
                     </span>
-                    <span className="pt-0.5 text-sm sm:text-base leading-relaxed">
-                      {choiceText}
+                    <span className="pt-0.5 text-sm sm:text-base leading-[1.8]">
+                      <MathText text={choiceText} />
                     </span>
                   </button>
                 );
