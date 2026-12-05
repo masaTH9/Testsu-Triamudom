@@ -55,6 +55,16 @@ export interface Question {
   explanation: string;
   difficulty: DifficultyLevel;
   sourceTag?: string;
+  examYear?: string;
+}
+
+export interface SubjectManifestEntry {
+  subjectId: string;
+  totalCount: number;
+  verifiedCount: number;
+  yearRangeLabel: string;
+  topicCounts: Record<string, number>;
+  orderedQuestionIds: string[];
 }
 
 export interface ExamAttempt {

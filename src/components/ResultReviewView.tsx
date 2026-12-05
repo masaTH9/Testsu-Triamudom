@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, XCircle, MinusCircle, RotateCcw, ArrowLeft, Flag } from 'lucide-react';
 import { ExamAttempt, Question } from '../types/exam';
-import { getQuestionsByIds, getSubjectById } from '../data/examBank';
+import { getSubjectById, loadSubjectBank, mapQuestionsByIds } from '../data/examBank';
 import { formatDuration, formatThaiDate, getAttemptById } from '../utils/storage';
 import { InstitutionCrest } from './InstitutionCrest';
 import { MathText } from './MathText';
@@ -16,9 +16,41 @@ type ReviewFilter = 'all' | 'wrong' | 'correct' | 'flagged';
 export function ResultReviewView({ attempts }: ResultReviewViewProps) {
   const { attemptId = '' } = useParams<{ attemptId: string }>();
   const [filter, setFilter] = useState<ReviewFilter>('all');
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [isLoadingBank, setIsLoadingBank] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryToken, setRetryToken] = useState(0);
 
   const attempt =
     attempts.find((a) => a.id === attemptId) ?? getAttemptById(attemptId);
+
+  useEffect(() => {
+    if (!attempt) {
+      setQuestions([]);
+      setIsLoadingBank(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingBank(true);
+    setLoadError(false);
+
+    loadSubjectBank(attempt.subjectId)
+      .then((bank) => {
+        if (cancelled) return;
+        setQuestions(mapQuestionsByIds(bank, attempt.questionIds));
+        setIsLoadingBank(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadError(true);
+        setIsLoadingBank(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt, retryToken]);
 
   if (!attempt) {
     return (
@@ -45,7 +77,6 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
     );
   }
 
-  const questions = getQuestionsByIds(attempt.questionIds);
   const subject = getSubjectById(attempt.subjectId);
   const isEnglish = attempt.subjectId.includes('english');
   const choiceLabels = isEnglish ? ['A', 'B', 'C', 'D'] : ['ก', 'ข', 'ค', 'ง'];
@@ -203,7 +234,7 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
           <div>
             <p className="text-xs text-slate-500">ตอบผิด / เว้นว่าง</p>
             <p className="mt-1 text-sm font-bold text-red-600 tabular-nums">
-              {wrongCount} ข้อ
+              {Math.max(0, attempt.total - correctCount)} ข้อ
             </p>
           </div>
           <div>
@@ -303,7 +334,25 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
           </div>
         </div>
 
-        {filteredQuestions.length === 0 ? (
+        {loadError ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center space-y-3">
+            <p className="text-sm font-semibold text-[#0F294A]">
+              ไม่สามารถโหลดรายละเอียดคำอธิบายเฉลยได้
+            </p>
+            <button
+              type="button"
+              onClick={() => setRetryToken((t) => t + 1)}
+              className="rounded-lg bg-[#BE185D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#9D174D] cursor-pointer"
+            >
+              โหลดเฉลยอีกครั้ง
+            </button>
+          </div>
+        ) : isLoadingBank ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center space-y-3">
+            <div className="mx-auto h-7 w-7 animate-spin rounded-full border-4 border-pink-100 border-t-[#BE185D]" />
+            <p className="text-sm text-slate-600">กำลังโหลดเฉลยละเอียดและสูตรคำนวณ...</p>
+          </div>
+        ) : filteredQuestions.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-600">
             ไม่มีข้อสอบในตัวกรองที่เลือก
           </div>
@@ -340,6 +389,14 @@ export function ResultReviewView({ attempts }: ResultReviewViewProps) {
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="font-medium text-[#BE185D]">{q.sourceTag}</span>
+                        </>
+                      )}
+                      {q.examYear && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-semibold text-[#0F294A] tabular-nums">
+                            {q.examYear}
+                          </span>
                         </>
                       )}
                       {isFlagged && (

@@ -1,16 +1,30 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, Play, Layers, Zap, ArrowLeft } from 'lucide-react';
+import { Clock, Play, Layers, Zap, ArrowLeft, RotateCcw } from 'lucide-react';
 import { PROGRAMS } from '../data/programs';
-import { getSubjectQuestionCount, getTopicQuestionCount } from '../data/examBank';
+import {
+  getSubjectManifest,
+  getSubjectQuestionCount,
+  getTopicQuestionCount,
+} from '../data/examBank';
+import { getSubjectSeenStats } from '../utils/seenStorage';
 import { ExamAttempt, ProgramId } from '../types/exam';
 import { InstitutionCrest } from './InstitutionCrest';
 
 interface ExamBankViewProps {
   programId: ProgramId;
   attempts: ExamAttempt[];
+  seenIds: ReadonlySet<string>;
+  onClearSubjectSeen: (subjectId: string) => void;
 }
 
-export function ExamBankView({ programId, attempts }: ExamBankViewProps) {
+export function ExamBankView({
+  programId,
+  attempts,
+  seenIds,
+  onClearSubjectSeen,
+}: ExamBankViewProps) {
+  const [confirmResetSubjectId, setConfirmResetSubjectId] = useState<string | null>(null);
   const activeProgram = PROGRAMS.find((p) => p.id === programId) ?? PROGRAMS[1];
   const totalProgramItems = activeProgram.subjects.reduce(
     (sum, s) => sum + getSubjectQuestionCount(s.id),
@@ -112,6 +126,8 @@ export function ExamBankView({ programId, attempts }: ExamBankViewProps) {
       <div className="mt-8 space-y-10">
         {activeProgram.subjects.map((subject) => {
           const totalBank = getSubjectQuestionCount(subject.id);
+          const manifest = getSubjectManifest(subject.id);
+          const seenStats = getSubjectSeenStats(subject.id, seenIds);
           const bestMock = getBestMockAttempt(subject.id);
 
           return (
@@ -134,6 +150,10 @@ export function ExamBankView({ programId, attempts }: ExamBankViewProps) {
                     <span className="tabular-nums">
                       คลัง {totalBank} ข้อ · สุ่มสอบ {subject.officialQuestions} ข้อ ({subject.officialMinutes} นาที)
                     </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-[#0F294A] tabular-nums">
+                      ยังไม่เคยทำ {seenStats.unseen}/{seenStats.total} ข้อ
+                    </span>
                     {bestMock && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -145,25 +165,69 @@ export function ExamBankView({ programId, attempts }: ExamBankViewProps) {
                   </div>
                   <h2 className="text-xl font-bold text-[#0F294A]">{subject.name}</h2>
                   <p className="text-sm text-slate-600">{subject.summary}</p>
+                  {manifest && (
+                    <p className="text-xs font-medium text-slate-500">
+                      คลังข้อสอบย้อนหลัง: {manifest.yearRangeLabel} (ข้อสอบอ้างอิงจริง {manifest.verifiedCount} ข้อ)
+                    </p>
+                  )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start lg:self-center">
-                  <Link
-                    to={`/exam/${subject.id}?mode=mock&count=15`}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#BE185D] bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#BE185D] hover:bg-pink-50 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Zap className="h-4 w-4" aria-hidden="true" />
-                    <span>ชุดซ้อมด่วน (15 ข้อ · 20 นาที)</span>
-                  </Link>
-                  <Link
-                    to={`/exam/${subject.id}?mode=mock&count=full`}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#BE185D] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#9D174D] transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Clock className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      จำลองสอบชุดเต็ม ({subject.officialQuestions} ข้อ · {subject.officialMinutes} นาที)
-                    </span>
-                  </Link>
+                <div className="flex flex-col items-start gap-2 shrink-0 lg:items-end">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Link
+                      to={`/exam/${subject.id}?mode=mock&count=15`}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#BE185D] bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#BE185D] hover:bg-pink-50 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Zap className="h-4 w-4" aria-hidden="true" />
+                      <span>ชุดซ้อมด่วน (15 ข้อ · 20 นาที)</span>
+                    </Link>
+                    <Link
+                      to={`/exam/${subject.id}?mode=mock&count=full`}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#BE185D] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#9D174D] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Clock className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        จำลองสอบชุดเต็ม ({subject.officialQuestions} ข้อ · {subject.officialMinutes} นาที)
+                      </span>
+                    </Link>
+                  </div>
+                  {seenStats.seen > 0 && (
+                    confirmResetSubjectId === subject.id ? (
+                      <div className="flex items-center gap-2 rounded-lg border border-pink-200 bg-pink-50 px-3 py-1 text-xs">
+                        <span className="font-medium text-[#0F294A]">
+                          รีเซ็ตข้อที่เคยทำแล้ว {seenStats.seen} ข้อ?
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClearSubjectSeen(subject.id);
+                            setConfirmResetSubjectId(null);
+                          }}
+                          className="rounded bg-[#BE185D] px-2 py-0.5 font-semibold text-white hover:bg-[#9D174D] cursor-pointer"
+                        >
+                          ยืนยัน
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmResetSubjectId(null)}
+                          className="rounded border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        >
+                          ยกเลิก
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetSubjectId(subject.id)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#BE185D] transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                        <span className="tabular-nums">
+                          ทำแล้ว {seenStats.seen} ข้อ (กดรีเซ็ตเพื่อเปิดสุ่มใหม่ทั้งหมด)
+                        </span>
+                      </button>
+                    )
+                  )}
                 </div>
               </div>
 

@@ -13,18 +13,26 @@ import {
 import {
   buildShuffledChoiceOrders,
   getSubjectById,
-  selectQuestionsForSession,
+  loadSubjectBank,
+  selectQuestionsForSessionFromBank,
 } from '../data/examBank';
-import { ExamAttempt, ExamMode } from '../types/exam';
+import { ExamAttempt, ExamMode, Question } from '../types/exam';
+import { getRecentDrawnIds, recordRecentDrawnIds } from '../utils/seenStorage';
 import { formatDuration } from '../utils/storage';
 import { InstitutionCrest } from './InstitutionCrest';
 import { MathText } from './MathText';
 
 interface ExamWorkspaceProps {
+  seenIds: ReadonlySet<string>;
+  onMarkSeen: (questionIds: readonly string[]) => void;
   onRecordAttempt: (attempt: ExamAttempt) => void;
 }
 
-export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
+export function ExamWorkspace({
+  seenIds,
+  onMarkSeen,
+  onRecordAttempt,
+}: ExamWorkspaceProps) {
   const { subjectId = '' } = useParams<{ subjectId: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -38,18 +46,65 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
   const topic = subject?.topics.find((t) => t.id === topicId);
 
   const [sessionNonce, setSessionNonce] = useState(0);
-
-  const questions = useMemo(() => {
-    if (!subject || sessionNonce < 0) return [];
-    return selectQuestionsForSession(subject.id, mode, topicId, countOption);
-  }, [subject, mode, topicId, countOption, sessionNonce]);
-
-  const choiceOrders = useMemo(
-    () => buildShuffledChoiceOrders(questions),
-    [questions]
-  );
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [choiceOrders, setChoiceOrders] = useState<
+    Record<string, [number, number, number, number]>
+  >({});
+  const [isLoadingBank, setIsLoadingBank] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const sessionKey = `${subjectId}-${mode}-${topicId ?? 'all'}-${countOption}-${sessionNonce}`;
+  const [loadedSessionKey, setLoadedSessionKey] = useState('');
+
+  const seenIdsRef = useRef(seenIds);
+  seenIdsRef.current = seenIds;
+
+  useEffect(() => {
+    if (!subject) {
+      setQuestions([]);
+      setChoiceOrders({});
+      setIsLoadingBank(false);
+      setLoadError(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingBank(true);
+    setLoadError(false);
+
+    loadSubjectBank(subject.id)
+      .then((bank) => {
+        if (cancelled) return;
+        const recent = getRecentDrawnIds(subject.id);
+        const drawn = selectQuestionsForSessionFromBank(
+          bank,
+          subject.id,
+          mode,
+          topicId,
+          countOption,
+          seenIdsRef.current,
+          recent
+        );
+        const orders = buildShuffledChoiceOrders(drawn);
+        recordRecentDrawnIds(
+          subject.id,
+          drawn.map((q) => q.id)
+        );
+        setQuestions(drawn);
+        setChoiceOrders(orders);
+        setLoadedSessionKey(sessionKey);
+        setIsLoadingBank(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadError(true);
+        setIsLoadingBank(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [subject, mode, topicId, countOption, sessionNonce, sessionKey]);
 
   const totalSecondsLimit = useMemo(() => {
     if (!subject) return 60 * 60;
@@ -104,6 +159,8 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
       return acc + (finalAnswers[q.id] === correctDisplayIdx ? 1 : 0);
     }, 0);
 
+    onMarkSeen(questions.map((q) => q.id));
+
     const attempt: ExamAttempt = {
       id: `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       timestamp: Date.now(),
@@ -128,29 +185,32 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const isSessionReady =
+    Boolean(subject) && !isLoadingBank && !loadError && loadedSessionKey === sessionKey;
+
   useEffect(() => {
-    if (!subject || questions.length === 0) return;
+    if (!isSessionReady || questions.length === 0) return;
     const timer = window.setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [subject, questions.length, sessionKey]);
+  }, [isSessionReady, questions.length, sessionKey]);
 
   useEffect(() => {
     if (
       mode === 'mock' &&
       elapsedSeconds >= totalSecondsLimit &&
       !hasSubmittedRef.current &&
-      subject &&
+      isSessionReady &&
       questions.length > 0
     ) {
       submitAttempt(latestAnswersRef.current, latestFlaggedRef.current, totalSecondsLimit);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, elapsedSeconds, totalSecondsLimit, subject, questions.length]);
+  }, [mode, elapsedSeconds, totalSecondsLimit, isSessionReady, questions.length]);
 
-  if (!subject || questions.length === 0) {
+  if (!subject) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center space-y-4">
         <p className="text-lg font-bold text-[#0F294A]">ไม่พบชุดข้อสอบที่ระบุ</p>
@@ -162,6 +222,63 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
           className="inline-block rounded-lg bg-[#BE185D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#9D174D]"
         >
           กลับไปเลือกโครงการสอบ
+        </Link>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center space-y-4">
+        <p className="text-lg font-bold text-[#0F294A]">ไม่สามารถโหลดคลังข้อสอบวิชานี้ได้</p>
+        <p className="text-sm text-slate-600">
+          กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => setSessionNonce((n) => n + 1)}
+            className="rounded-lg bg-[#BE185D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#9D174D] cursor-pointer"
+          >
+            ลองโหลดใหม่อีกครั้ง
+          </button>
+          <Link
+            to={`/${subject.programId.toLowerCase()}`}
+            className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#0F294A] hover:bg-slate-50"
+          >
+            กลับหน้าคลังข้อสอบ
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (isLoadingBank || loadedSessionKey !== sessionKey) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-20 text-center space-y-4">
+        <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-pink-100 border-t-[#BE185D]" />
+        <p className="text-base font-bold text-[#0F294A]">
+          กำลังคัดเลือกข้อสอบวิชา{subject.name} และสลับลำดับตัวเลือก...
+        </p>
+        <p className="text-xs text-slate-500">
+          ระบบกำลังจัดชุดข้อสอบใหม่ที่ไม่ซ้ำกับข้อที่เคยทำแล้ว
+        </p>
+      </div>
+    );
+  }
+
+  if (questions.length === 0) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center space-y-4">
+        <p className="text-lg font-bold text-[#0F294A]">ไม่พบข้อสอบในหัวข้อที่เลือก</p>
+        <p className="text-sm text-slate-600">
+          กรุณาเลือกโครงการและหัวข้อข้อสอบใหม่อีกครั้งจากหน้าคลังข้อสอบ
+        </p>
+        <Link
+          to={`/${subject.programId.toLowerCase()}`}
+          className="inline-block rounded-lg bg-[#BE185D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#9D174D]"
+        >
+          กลับหน้าคลังข้อสอบ
         </Link>
       </div>
     );
@@ -182,6 +299,7 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
       ...prev,
       [currentQuestion.id]: choiceIdx,
     }));
+    onMarkSeen([currentQuestion.id]);
   };
 
   const toggleFlag = () => {
@@ -333,6 +451,14 @@ export function ExamWorkspace({ onRecordAttempt }: ExamWorkspaceProps) {
                   <>
                     <span aria-hidden="true">·</span>
                     <span className="font-medium text-[#BE185D]">{currentQuestion.sourceTag}</span>
+                  </>
+                )}
+                {currentQuestion.examYear && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-[#0F294A] tabular-nums">
+                      {currentQuestion.examYear}
+                    </span>
                   </>
                 )}
               </div>

@@ -21,6 +21,12 @@ import {
   loadAttempts,
   saveAttempt,
 } from './utils/storage';
+import {
+  clearSeenHistory,
+  clearSubjectSeenHistory,
+  loadSeenQuestionIds,
+  markQuestionsSeen,
+} from './utils/seenStorage';
 
 function ScrollToTopOnRoute() {
   const { pathname } = useLocation();
@@ -32,6 +38,9 @@ function ScrollToTopOnRoute() {
 
 export default function App() {
   const [attempts, setAttempts] = useState<ExamAttempt[]>(() => loadAttempts());
+  const [seenIds, setSeenIds] = useState<Set<string>>(() =>
+    loadSeenQuestionIds(loadAttempts())
+  );
   const location = useLocation();
   const isExamMode = location.pathname.startsWith('/exam/');
 
@@ -50,6 +59,18 @@ export default function App() {
     setAttempts(updated);
   }, []);
 
+  const handleMarkSeen = useCallback((questionIds: readonly string[]) => {
+    setSeenIds(markQuestionsSeen(questionIds));
+  }, []);
+
+  const handleClearAllSeen = useCallback(() => {
+    setSeenIds(clearSeenHistory());
+  }, []);
+
+  const handleClearSubjectSeen = useCallback((subjectId: string) => {
+    setSeenIds(clearSubjectSeenHistory(subjectId));
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-[#0F172A]">
       <ScrollToTopOnRoute />
@@ -61,15 +82,36 @@ export default function App() {
           <Route path="/programs" element={<ProgramsIndexView attempts={attempts} />} />
           <Route
             path="/ismt"
-            element={<ExamBankView programId="ISMT" attempts={attempts} />}
+            element={
+              <ExamBankView
+                programId="ISMT"
+                attempts={attempts}
+                seenIds={seenIds}
+                onClearSubjectSeen={handleClearSubjectSeen}
+              />
+            }
           />
           <Route
             path="/ilec"
-            element={<ExamBankView programId="ILEC" attempts={attempts} />}
+            element={
+              <ExamBankView
+                programId="ILEC"
+                attempts={attempts}
+                seenIds={seenIds}
+                onClearSubjectSeen={handleClearSubjectSeen}
+              />
+            }
           />
           <Route
             path="/idgt"
-            element={<ExamBankView programId="IDGT" attempts={attempts} />}
+            element={
+              <ExamBankView
+                programId="IDGT"
+                attempts={attempts}
+                seenIds={seenIds}
+                onClearSubjectSeen={handleClearSubjectSeen}
+              />
+            }
           />
           <Route path="/blueprint" element={<BlueprintView />} />
           <Route
@@ -77,14 +119,22 @@ export default function App() {
             element={
               <HistoryView
                 attempts={attempts}
+                seenCount={seenIds.size}
                 onDeleteAttempt={handleDeleteAttempt}
                 onClearAll={handleClearAllAttempts}
+                onClearAllSeen={handleClearAllSeen}
               />
             }
           />
           <Route
             path="/exam/:subjectId"
-            element={<ExamWorkspace onRecordAttempt={handleRecordAttempt} />}
+            element={
+              <ExamWorkspace
+                seenIds={seenIds}
+                onMarkSeen={handleMarkSeen}
+                onRecordAttempt={handleRecordAttempt}
+              />
+            }
           />
           <Route
             path="/result/:attemptId"

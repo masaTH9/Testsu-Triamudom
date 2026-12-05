@@ -10,7 +10,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { PROGRAMS, SCHOOL_INFO } from '../data/programs';
-import { ALL_QUESTIONS, getSubjectQuestionCount } from '../data/examBank';
+import {
+  getSubjectQuestionCount,
+  getTotalQuestionCount,
+  getTotalVerifiedCount,
+} from '../data/examBank';
 import { ExamAttempt, ProgramId } from '../types/exam';
 import { InstitutionCrest } from './InstitutionCrest';
 
@@ -22,6 +26,8 @@ export function HomeView({ attempts }: HomeViewProps) {
   const [selectedProgram, setSelectedProgram] = useState<ProgramId>('ILEC');
   const [imgError, setImgError] = useState(false);
 
+  const totalQuestions = getTotalQuestionCount();
+  const totalVerified = getTotalVerifiedCount();
   const activeProgram = PROGRAMS.find((p) => p.id === selectedProgram) ?? PROGRAMS[1];
   const programRoute = `/${activeProgram.id.toLowerCase()}`;
 
@@ -57,10 +63,12 @@ export function HomeView({ attempts }: HomeViewProps) {
                 คลังแนวข้อสอบเตรียมสอบเข้า ม.4 โครงการห้องเรียนพิเศษ
               </h1>
               <p className="mt-4 max-w-2xl text-base text-slate-600 leading-relaxed">
-                รวมข้อสอบเก่าจำจากห้องสอบเตรียมอุดมศึกษา (TU82–TU88), สอวน. คอมพิวเตอร์, O-NET ม.3 และ HSK 1–2
-                ควบคู่ข้อสอบจำลองตาม Test Blueprint ปี {SCHOOL_INFO.academicYear} ครบทั้ง 3 โครงการ (ISMT, ILEC และ IDGT)
-                จำนวนรวม <strong className="font-bold text-[#0F294A] tabular-nums">{ALL_QUESTIONS.length} ข้อ</strong>{' '}
-                พร้อมเฉลยละเอียดทีละขั้นและบันทึกคะแนนทันที
+                รวมคลังข้อสอบเก่าหลายปีการศึกษาจากสนามเตรียมอุดมศึกษา (TU78–TU88 / พ.ศ. 2558–2568), O-NET ม.3 (2562–2567), สอวน., สสวท. และ HSK 1–2
+                ครบทั้ง 3 โครงการ (ISMT, ILEC และ IDGT) จำนวนรวม{' '}
+                <strong className="font-bold text-[#0F294A] tabular-nums">
+                  {totalQuestions.toLocaleString()} ข้อ
+                </strong>{' '}
+                (ข้อสอบอ้างอิงจริง {totalVerified.toLocaleString()} ข้อ) พร้อมระบบจดจำข้อที่เคยทำและสุ่มชุดใหม่ทุกรอบ
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-4">
@@ -119,9 +127,9 @@ export function HomeView({ attempts }: HomeViewProps) {
             <div>
               <p className="text-xs font-semibold text-[#BE185D]">จำนวนข้อสอบในระบบ</p>
               <p className="mt-1 text-xl font-bold text-[#0F294A] tabular-nums">
-                {ALL_QUESTIONS.length} ข้อสมบูรณ์
+                {totalQuestions.toLocaleString()} ข้อสมบูรณ์
               </p>
-              <p className="mt-0.5 text-xs text-slate-600">ครบทั้ง 11 รายวิชา (40–60 ข้อ/วิชา)</p>
+              <p className="mt-0.5 text-xs text-slate-600">ครบทั้ง 11 รายวิชา (100–115 ข้อ/วิชา)</p>
             </div>
             <div>
               <p className="text-xs font-semibold text-[#BE185D]">โครงการห้องเรียนพิเศษ</p>
@@ -223,7 +231,7 @@ export function HomeView({ attempts }: HomeViewProps) {
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">
-                        ชุดเต็ม {bankCount} ข้อ ({subject.officialMinutes} นาที)
+                        คลัง {bankCount} ข้อ · สอบจริง {subject.officialQuestions} ข้อ ({subject.officialMinutes} นาที)
                       </span>
                       {bestScore && (
                         <>
@@ -257,7 +265,7 @@ export function HomeView({ attempts }: HomeViewProps) {
                       className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#091A31] transition-colors whitespace-nowrap shrink-0"
                     >
                       <Clock className="h-3.5 w-3.5 text-pink-300" aria-hidden="true" />
-                      <span>จำลองสอบเต็ม ({bankCount} ข้อ)</span>
+                      <span>จำลองสอบเต็ม ({subject.officialQuestions} ข้อ)</span>
                     </Link>
                   </div>
                 </div>

@@ -1,23 +1,31 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, Trash2, BookOpen } from 'lucide-react';
+import { Eye, Trash2, BookOpen, RotateCcw } from 'lucide-react';
+import { getTotalQuestionCount } from '../data/examBank';
 import { ExamAttempt, ProgramId } from '../types/exam';
 import { formatDuration, formatThaiDate } from '../utils/storage';
 import { InstitutionCrest } from './InstitutionCrest';
 
 interface HistoryViewProps {
   attempts: ExamAttempt[];
+  seenCount: number;
   onDeleteAttempt: (attemptId: string) => void;
   onClearAll: () => void;
+  onClearAllSeen: () => void;
 }
 
 export function HistoryView({
   attempts,
+  seenCount,
   onDeleteAttempt,
   onClearAll,
+  onClearAllSeen,
 }: HistoryViewProps) {
   const [filterProgram, setFilterProgram] = useState<'ALL' | ProgramId>('ALL');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmClearSeen, setConfirmClearSeen] = useState(false);
+
+  const totalBankQuestions = getTotalQuestionCount();
 
   const filtered =
     filterProgram === 'ALL'
@@ -38,33 +46,67 @@ export function HistoryView({
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 lg:flex-row lg:items-end">
         <div className="flex items-start gap-4">
           <InstitutionCrest className="h-12 w-12 shrink-0 mt-0.5" />
           <div>
-            <p className="text-xs font-bold text-[#BE185D]">บันทึกบนเบราว์เซอร์อัตโนมัติ (Local Cookies &amp; Storage)</p>
+            <p className="text-xs font-bold text-[#BE185D]">บันทึกบนเบราว์เซอร์อัตโนมัติ (Cookies &amp; LocalStorage)</p>
             <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-[#0F294A]">
               สถิติและประวัติการทำข้อสอบ
             </h1>
             <p className="mt-2 text-sm text-slate-600">
-              ข้อมูลคะแนนและเฉลยถูกจัดเก็บใน Cookies และ LocalStorage บนเบราว์เซอร์ของคุณอย่างถาวร (ไม่หายเมื่อปิดแท็บหรือรีเฟรช ยกเว้นกดลบเอง)
+              คะแนนและรายการข้อสอบที่เคยทำแล้วถูกบันทึกใน Cookies และ LocalStorage เพื่อให้การสุ่มสอบรอบถัดไปคัดข้อใหม่ที่ไม่ซ้ำเดิมก่อนเสมอ
             </p>
           </div>
         </div>
 
-        {attempts.length > 0 && (
-          <div className="flex items-center gap-2 shrink-0">
-            {!confirmClear ? (
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {seenCount > 0 && (
+            !confirmClearSeen ? (
+              <button
+                type="button"
+                onClick={() => setConfirmClearSeen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[#BE185D] hover:text-[#BE185D] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>รีเซ็ตประวัติข้อที่เคยทำ (Cookies)</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-2 rounded-lg border border-pink-200 bg-pink-50 px-3 py-1.5 text-xs">
+                <span className="font-medium text-[#0F294A]">รีเซ็ตความจำข้อสอบที่เคยทำแล้ว?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearAllSeen();
+                    setConfirmClearSeen(false);
+                  }}
+                  className="rounded bg-[#BE185D] px-2.5 py-1 font-semibold text-white hover:bg-[#9D174D] cursor-pointer"
+                >
+                  ยืนยัน
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearSeen(false)}
+                  className="rounded bg-white px-2.5 py-1 font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+              </div>
+            )
+          )}
+
+          {attempts.length > 0 && (
+            !confirmClear ? (
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
                 className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-red-300 hover:text-red-700 transition-colors cursor-pointer"
               >
-                ล้างประวัติทั้งหมด
+                ล้างประวัติคะแนนทั้งหมด
               </button>
             ) : (
               <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs">
-                <span className="font-medium text-red-800">ยืนยันการลบประวัติทั้งหมด?</span>
+                <span className="font-medium text-red-800">ยืนยันการลบประวัติคะแนนทั้งหมด?</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -83,13 +125,13 @@ export function HistoryView({
                   ยกเลิก
                 </button>
               </div>
-            )}
-          </div>
-        )}
+            )
+          )}
+        </div>
       </div>
 
       {/* Summary KPI Strip */}
-      <div className="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 border-t-4 border-t-[#0F294A] bg-white p-6 lg:grid-cols-4 lg:gap-8">
+      <div className="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 border-t-4 border-t-[#0F294A] bg-white p-6 lg:grid-cols-5 lg:gap-6">
         <div>
           <p className="text-xs font-medium text-slate-500">จำนวนครั้งที่สอบแล้ว</p>
           <p className="mt-1 text-2xl font-bold text-[#0F294A] tabular-nums">{totalExams} ครั้ง</p>
@@ -101,6 +143,13 @@ export function HistoryView({
         <div>
           <p className="text-xs font-medium text-slate-500">คะแนนสูงสุดที่ทำได้</p>
           <p className="mt-1 text-2xl font-bold text-emerald-700 tabular-nums">{bestAttemptPercent}%</p>
+        </div>
+        <div>
+          <p className="text-xs font-medium text-slate-500">ข้อสอบไม่ซ้ำที่ทำแล้ว</p>
+          <p className="mt-1 text-2xl font-bold text-[#0F294A] tabular-nums">
+            {seenCount}
+            <span className="text-sm font-medium text-slate-400"> / {totalBankQuestions}</span>
+          </p>
         </div>
         <div>
           <p className="text-xs font-medium text-slate-500">เวลาฝึกฝนสะสม</p>

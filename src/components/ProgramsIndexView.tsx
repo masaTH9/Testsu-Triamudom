@@ -1,7 +1,11 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Clock, BookOpen } from 'lucide-react';
 import { PROGRAMS, SCHOOL_INFO } from '../data/programs';
-import { ALL_QUESTIONS, getSubjectQuestionCount } from '../data/examBank';
+import {
+  getSubjectQuestionCount,
+  getTotalQuestionCount,
+  getTotalVerifiedCount,
+} from '../data/examBank';
 import { ExamAttempt } from '../types/exam';
 import { InstitutionCrest } from './InstitutionCrest';
 
@@ -10,6 +14,8 @@ interface ProgramsIndexViewProps {
 }
 
 export function ProgramsIndexView({ attempts }: ProgramsIndexViewProps) {
+  const totalQuestions = getTotalQuestionCount();
+  const totalVerified = getTotalVerifiedCount();
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 space-y-10">
       {/* Page Header */}
@@ -23,9 +29,9 @@ export function ProgramsIndexView({ attempts }: ProgramsIndexViewProps) {
             เลือกโครงการห้องเรียนพิเศษ ม.4 เพื่อเข้าสู่คลังข้อสอบ
           </h1>
           <p className="mt-2 max-w-3xl text-sm text-slate-600 leading-relaxed">
-            รวมคลังข้อสอบทั้ง 3 โครงการ ({ALL_QUESTIONS.length} ข้อ) ผสานข้อสอบเก่าจำจากห้องสอบเตรียมอุดมศึกษา (TU82–TU88),
-            สอวน. คอมพิวเตอร์, O-NET ม.3 และ HSK 1–2 เข้ากับชุดจำลองตาม Test Blueprint ปี {SCHOOL_INFO.academicYear}
-            สามารถเลือกฝึกทำรายหัวข้อย่อย หรือกดจำลองสอบจับเวลาชุดเต็ม 40–60 ข้อ และชุดซ้อมด่วน 15 ข้อได้ทันที
+            รวมคลังข้อสอบทั้ง 3 โครงการ ({totalQuestions.toLocaleString()} ข้อ · อ้างอิงข้อสอบเก่าจริง {totalVerified.toLocaleString()} ข้อ)
+            ผสานข้อสอบเตรียมอุดมศึกษา (TU78–TU88), O-NET ม.3 (2562–2567), สอวน., สสวท. และ HSK 1–2
+            ระบบคัดข้อสอบใหม่แบบลดการซ้ำและสลับตัวเลือกทุกครั้งที่กดเข้าสอบ
           </p>
         </div>
       </div>
@@ -116,7 +122,7 @@ export function ProgramsIndexView({ attempts }: ProgramsIndexViewProps) {
                             </span>
                             <span aria-hidden="true">·</span>
                             <span className="tabular-nums">
-                              {count} ข้อ ({subject.officialMinutes} นาที)
+                              คลัง {count} ข้อ · สอบจริง {subject.officialQuestions} ข้อ ({subject.officialMinutes} นาที)
                             </span>
                           </div>
                           <h3 className="mt-0.5 text-sm sm:text-base font-bold text-[#0F294A]">
@@ -136,7 +142,7 @@ export function ProgramsIndexView({ attempts }: ProgramsIndexViewProps) {
                             className="inline-flex items-center gap-1.5 rounded-lg bg-[#BE185D] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#9D174D] whitespace-nowrap"
                           >
                             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>ชุดเต็ม {count} ข้อ</span>
+                            <span>ชุดเต็ม {subject.officialQuestions} ข้อ</span>
                           </Link>
                         </div>
                       </div>
